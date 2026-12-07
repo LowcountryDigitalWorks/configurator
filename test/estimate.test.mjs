@@ -1,0 +1,11 @@
+import {test} from "node:test";import assert from "node:assert/strict";import {estimate} from "../src/estimate.mjs";
+const catalog={version:"test-1",fields:[{id:"kind",label:"Kind",type:"choice",required:true,options:[{id:"a",label:"A",price:10000},{id:"b",label:"B",price:20000}]},{id:"size",label:"Size",type:"number",required:true,min:10,max:20,step:2,included:10,unitPrice:500,when:{kind:"a"}},{id:"extras",label:"Extras",type:"multi",default:[],options:[{id:"manual",label:"Custom",price:null},{id:"paint",label:"Paint",price:2500}]}]};
+test("integer price and version",()=>{const r=estimate(catalog,{kind:"a",size:14,extras:["paint"]});assert.equal(r.subtotal,14500);assert.equal(r.catalogVersion,"test-1");assert.equal(r.fullyPriced,true)});
+test("hidden value excluded",()=>{const r=estimate(catalog,{kind:"b",size:20});assert.equal(r.subtotal,20000);assert.equal(Object.hasOwn(r.selections,"size"),false)});
+test("manual quote is not zero",()=>{const r=estimate(catalog,{kind:"a",size:10,extras:["manual"]});assert.equal(r.manual.length,1);assert.equal(r.fullyPriced,false)});
+test("missing required",()=>assert.equal(estimate(catalog,{}).complete,false));
+test("bad step",()=>assert.equal(estimate(catalog,{kind:"a",size:11}).complete,false));
+test("duplicate upgrades",()=>assert.equal(estimate(catalog,{kind:"b",extras:["paint","paint"]}).complete,false));
+test("unknown choice",()=>assert.equal(estimate(catalog,{kind:"forged"}).complete,false));
+test("reject bad price",()=>assert.throws(()=>estimate({version:"x",basePrice:-1,fields:[]})));
+test("reject forward dependency",()=>assert.throws(()=>estimate({version:"x",fields:[{id:"x",when:{y:1}}]})));
