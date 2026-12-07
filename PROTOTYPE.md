@@ -1,4 +1,4 @@
-# Configurator v0.2 candidate
+# Configurator v0.3 candidate
 
 Dependency-free ES modules. The public core contains no real client assets or pricing. The synthetic shed demo proves a second industry with the same estimator and browser wizard.
 
@@ -9,3 +9,5 @@ Dependency-free ES modules. The public core contains no real client assets or pr
 - No backend, personal data, real quote requests, accounts or analytics. No release or deployment before independent exact-head review and required checks.
 
 Not yet a general-purpose catalog editor, production quoting API, engineering validator, or international currency engine. Catalog contract is intentionally limited; future changes require migration and regression evidence.
+
+Keyboard selection, focus on invalid input, accessible error association, and local summary export are implemented. Browser checks are targeted, not a complete WCAG conformance audit.
