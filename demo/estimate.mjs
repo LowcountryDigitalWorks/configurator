@@ -59,7 +59,7 @@ export function estimate(catalog, answers = {}) {
     if (f.type === "number") {
       if (!Number.isSafeInteger(val) || val < f.min || val > f.max || (val-f.min) % (f.step ?? 1) !== 0) { errors.push({field:f.id,message:"Enter a valid value"}); continue; }
       selections[f.id]=val;
-      if (f.unitPrice !== undefined) add(f.id, f.label + ": " + val, f.unitPrice === null ? null : (val-(f.included ?? 0))*f.unitPrice);
+      add(f.id, f.label + ": " + val, (f.unitPrice === undefined || f.unitPrice === null) ? null : (val-(f.included ?? 0))*f.unitPrice);
     } else if (f.type === "choice" || f.type === "multi") {
       const choices = f.type === "multi" ? val : [val];
       if (!Array.isArray(choices) || (f.required && !choices.length) || new Set(choices).size !== choices.length || choices.some(v=>typeof v!=="string" || !f.options?.some(o=>o.id===v))) { errors.push({field:f.id,message:"Choose valid options"}); continue; }
