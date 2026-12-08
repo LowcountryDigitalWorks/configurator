@@ -1,0 +1,56 @@
+# PROPOSAL ONLY: do not install or run until CI owner approves exact applicability.
+name: Configurator checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - run: node --test test/estimate.test.mjs
+      - run: |
+          node --check src/estimate.mjs
+          node --check src/wizard.mjs
+          node --check demo/shed.mjs
+          cmp src/estimate.mjs demo/estimate.mjs
+          cmp src/wizard.mjs demo/wizard.mjs
+  browser:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - run: node test/smoke.mjs
+  sast:
+    permissions:
+      contents: read
+      security-events: write
+    uses: LowcountryDigitalWorks/.github/.github/workflows/security-codeql-js.yml@a377e52ba698e93d012aa553e4de4af39ba75799
+  secret-history:
+    uses: LowcountryDigitalWorks/.github/.github/workflows/security-secrets.yml@48aae1bb54e5857a0113e0a02928b7646de1286c
+    with:
+      use_isolated_runner: false
+      scan_is_pull_request: ${{ github.event_name == 'pull_request' }}
+      scan_base_sha: ${{ github.event.pull_request.base.sha || '' }}
+      scan_head_sha: ${{ github.event.pull_request.head.sha || '' }}
+      verify_canary: true
