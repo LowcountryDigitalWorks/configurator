@@ -1,0 +1,30 @@
+import {test} from "node:test";import assert from "node:assert/strict";import {estimate} from "../src/estimate.mjs";
+const catalog={version:"test-1",fields:[{id:"kind",label:"Kind",type:"choice",required:true,options:[{id:"a",label:"A",price:10000},{id:"b",label:"B",price:20000}]},{id:"size",label:"Size",type:"number",required:true,min:10,max:20,step:2,included:10,unitPrice:500,when:{kind:"a"}},{id:"extras",label:"Extras",type:"multi",default:[],options:[{id:"manual",label:"Custom",price:null},{id:"paint",label:"Paint",price:2500}]}]};
+test("integer price and version",()=>{const r=estimate(catalog,{kind:"a",size:14,extras:["paint"]});assert.equal(r.subtotal,14500);assert.equal(r.catalogVersion,"test-1");assert.equal(r.fullyPriced,true)});
+test("hidden value excluded",()=>{const r=estimate(catalog,{kind:"b",size:20});assert.equal(r.subtotal,20000);assert.equal(Object.hasOwn(r.selections,"size"),false)});
+test("manual quote is not zero",()=>{const r=estimate(catalog,{kind:"a",size:10,extras:["manual"]});assert.equal(r.manual.length,1);assert.equal(r.fullyPriced,false)});
+test("missing required",()=>assert.equal(estimate(catalog,{}).complete,false));
+test("bad step",()=>assert.equal(estimate(catalog,{kind:"a",size:11}).complete,false));
+test("duplicate upgrades",()=>assert.equal(estimate(catalog,{kind:"b",extras:["paint","paint"]}).complete,false));
+test("unknown choice",()=>assert.equal(estimate(catalog,{kind:"forged"}).complete,false));
+test("reject bad price",()=>assert.throws(()=>estimate({version:"x",basePrice:-1,fields:[]})));
+test("reject forward dependency",()=>assert.throws(()=>estimate({version:"x",fields:[{id:"x",when:{y:1}}]})));
+
+const fresh=()=>structuredClone(catalog);
+test("reject malformed hidden numeric range",()=>{const c=fresh();c.fields[1].step=0;assert.throws(()=>estimate(c,{kind:"b"}))});
+test("reject hidden invalid price",()=>{const c=fresh();c.fields[1].unitPrice=-1;assert.throws(()=>estimate(c,{kind:"b"}))});
+test("reject duplicate option ids even if unselected",()=>{const c=fresh();c.fields[0].options.push(c.fields[0].options[0]);assert.throws(()=>estimate(c,{kind:"b"}))});
+test("reject impossible dependency choice",()=>{const c=fresh();c.fields[1].when.kind="unknown";assert.throws(()=>estimate(c,{kind:"b"}))});
+test("reject invalid defaults",()=>{const c=fresh();c.fields[1].default=11;assert.throws(()=>estimate(c,{kind:"b"}))});
+test("reject fractional or overflowing unit price",()=>{for(const v of [0.5,Number.MAX_SAFE_INTEGER]){const c=fresh();c.fields[1].unitPrice=v;assert.throws(()=>estimate(c,{kind:"b"}))}});
+test("reject unsupported currency",()=>{const c=fresh();c.currency="JPY";assert.throws(()=>estimate(c,{kind:"b"}))});
+test("effective default drives visibility",()=>{const c=fresh();c.fields[0].default="a";const r=estimate(c,{size:14});assert.ok(r.visibleFields.includes("size"));assert.equal(r.subtotal,12000)});
+test("invalid controlling answer hides dependent fields",()=>{const r=estimate(catalog,{kind:"invalid",size:20});assert.ok(!r.visibleFields.includes("size"));assert.equal(r.complete,false)});
+test("reject reserved ids",()=>{const c=fresh();c.fields[0].id="constructor";assert.throws(()=>estimate(c,{}))});
+test("missing price remains manual",()=>{const c=fresh();delete c.fields[0].options[1].price;assert.equal(estimate(c,{kind:"b"}).fullyPriced,false)});
+
+const numericOnly=()=>({version:"numeric-price-test",fields:[{id:"length",label:"Length",type:"number",min:1,max:2,required:true}]});
+test("omitted numeric unitPrice remains manual",()=>{const r=estimate(numericOnly(),{length:2});assert.equal(r.fullyPriced,false);assert.equal(r.manual.length,1);assert.equal(r.subtotal,0)});
+test("null numeric unitPrice remains manual",()=>{const c=numericOnly();c.fields[0].unitPrice=null;const r=estimate(c,{length:2});assert.equal(r.fullyPriced,false);assert.equal(r.manual.length,1)});
+test("explicit zero numeric unitPrice is priced",()=>{const c=numericOnly();c.fields[0].unitPrice=0;const r=estimate(c,{length:2});assert.equal(r.fullyPriced,true);assert.equal(r.manual.length,0);assert.equal(r.subtotal,0)});
+test("hidden or invalid unknown-priced numeric values excluded",()=>{const c=numericOnly();c.fields[0].when={kind:"a"};c.fields.unshift({id:"kind",label:"Kind",type:"choice",options:[{id:"a",label:"A",price:0},{id:"b",label:"B",price:0}]});assert.equal(estimate(c,{kind:"b",length:2}).manual.length,0);const r=estimate(c,{kind:"a",length:3});assert.equal(r.manual.length,0);assert.equal(r.complete,false)});
